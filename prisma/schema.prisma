@@ -1,0 +1,130 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Diet {
+  veg
+  jain
+  eggetarian
+  nonveg
+}
+
+enum OrderStatus {
+  PLACED
+  ACCEPTED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+model User {
+  id           String   @id @default(cuid())
+  email        String?  @unique
+  passwordHash String?
+  name         String   @default("Guest")
+  address      String   @default("")
+  city         String
+  diet         Diet     @default(veg)
+  allergens    String[]
+  budget       Int      @default(500)
+  createdAt    DateTime @default(now())
+  tokens       ApiToken[]
+  cart         Cart?
+  orders       Order[]
+  previews     OrderPreview[]
+}
+
+// One user can hold many tokens (web login, Claude Desktop, eval). Only the SHA-256 hash is stored.
+model ApiToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  label     String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model Restaurant {
+  id          String  @id // R001..R120 (kept as in dataset)
+  name        String
+  city        String
+  cuisine     String
+  description String
+  lat         Float
+  lng         Float
+  rating      Float
+  openHours   String
+  isOpen      Boolean
+  priceBand   Int
+  dishes      Dish[]
+  orders      Order[]
+  @@index([city])
+}
+
+model Dish {
+  id           String   @id // D0001..D3000
+  restaurantId String
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
+  name         String
+  vegType      String   // veg | egg | nonveg
+  jainFriendly Boolean
+  spiceLevel   Int
+  allergens    String[]
+  price        Int
+  prepMinutes  Int
+  rating       Float
+  cartItems    CartItem[]
+  @@index([restaurantId])
+}
+
+model Cart {
+  id           String   @id @default(cuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  restaurantId String?  // a cart holds dishes from ONE restaurant
+  items        CartItem[]
+  updatedAt    DateTime @updatedAt
+}
+
+model CartItem {
+  id       String @id @default(cuid())
+  cartId   String
+  cart     Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  dishId   String
+  dish     Dish   @relation(fields: [dishId], references: [id])
+  quantity Int
+  @@unique([cartId, dishId])
+}
+
+// The confirmation id. place_order only works with an unexpired, unused preview that matches the cart.
+model OrderPreview {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cartHash   String
+  total      Int
+  etaMinutes Int
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model Order {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  restaurantId String
+  restaurant   Restaurant  @relation(fields: [restaurantId], references: [id])
+  items        Json        // snapshot: [{dishId,name,price,quantity}]
+  total        Int
+  etaMinutes   Int
+  status       OrderStatus @default(PLACED) // only CANCELLED is stored; the rest is derived from time
+  placedAt     DateTime    @default(now())
+  cancelledAt  DateTime?
+  @@index([userId])
+}
