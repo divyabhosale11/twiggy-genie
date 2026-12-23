@@ -32,7 +32,7 @@ export const TOOLS: Tool[] = [
     description: "Find open restaurants with dishes that match the filters. The user's diet and allergens are ALWAYS applied automatically. Use structured filters (spice, price, ETA) rather than free text; `query` is only a dish-name keyword such as 'biryani'. Results include dish ids you can pass to add_to_cart.",
     input: z.object({
       city: z.string().optional().describe("Defaults to the user's city"),
-      cuisine: z.string().optional(), query: z.string().optional().describe("Dish name keyword, e.g. 'paneer'"),
+      cuisine: z.string().optional(), restaurant_name: z.string().optional().describe("Restaurant name or part of it, e.g. 'Masala Kitchen 17'"), query: z.string().optional().describe("Dish name keyword, e.g. 'paneer'"),
       veg_only: z.boolean().optional(), max_price: z.number().positive().optional().describe("Max price per dish in rupees"),
       min_rating: z.number().min(0).max(5).optional(), max_eta_minutes: z.number().positive().optional().describe("Max delivery time = prep + travel"),
       min_spice: z.number().int().min(1).max(5).optional(), max_spice: z.number().int().min(1).max(5).optional(),

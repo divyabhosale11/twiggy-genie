@@ -25,7 +25,7 @@ const restInfo = (r: Restaurant) => ({
 
 // ---------------- search + menu ----------------
 export interface SearchFilters {
-  city?: string; cuisine?: string; query?: string; veg_only?: boolean; max_price?: number; min_rating?: number;
+  city?: string; cuisine?: string; restaurant_name?: string; query?: string; veg_only?: boolean; max_price?: number; min_rating?: number;
   max_eta_minutes?: number; min_spice?: number; max_spice?: number; avoid_allergens?: string[];
   include_closed?: boolean; limit?: number;
 }
@@ -38,6 +38,7 @@ export async function searchRestaurants(user: User, f: SearchFilters) {
   const rests = await db.restaurant.findMany({
     where: {
       city: { equals: city, mode: "insensitive" },
+      ...(f.restaurant_name && { name: { contains: f.restaurant_name, mode: "insensitive" as const } }),
       ...(f.cuisine && { cuisine: { equals: f.cuisine, mode: "insensitive" as const } }),
       ...(f.min_rating != null && { rating: { gte: f.min_rating } }),
       ...(f.include_closed ? {} : { isOpen: true }),

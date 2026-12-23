@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Twiggy Genie
 
-## Getting Started
+Order food from any AI assistant over **MCP**, or from Twiggy's own chat agent **Genie**. Built for India AI Open, Round 2 (AI Engineer).
 
-First, run the development server:
+- **Live app:** <YOUR_VERCEL_URL>
+- **MCP endpoint:** `<YOUR_VERCEL_URL>/mcp` (Streamable HTTP, `Authorization: Bearer <token>`)
+- **Architecture:** see [ARCHITECTURE.md](ARCHITECTURE.md) · **Eval numbers:** see [EVAL_RESULTS.md](EVAL_RESULTS.md)
 
+## What it does
+A user says *"order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian"*. The agent searches, builds a cart, shows a preview and waits for a "yes". The rules that keep the user safe live in **code**, not in the prompt:
+
+| Rule | Where it is enforced |
+|---|---|
+| Never add a dish with the user's allergen, never break their diet | `checkDish` in `src/lib/rules.ts`, called by `add_to_cart` and again by `preview_order`/`place_order` |
+| `place_order` needs a valid, unexpired, unused confirmation id for the *unchanged* cart | `previewOrder` / `placeOrder` in `src/lib/commerce.ts` (id stored in Postgres, bound to a cart hash) |
+| Closed restaurants cannot take orders | `canTakeOrders` |
+| Above ₹2,000 the user must confirm a second time | `placeOrder` (server) and `guardPlaceOrder` (agent) |
+| The agent cannot order before the user says yes to a preview they saw | `src/lib/agentGuards.ts` |
+| Instructions hidden in restaurant data are ignored | `sanitizeDescription`: only the first sentence of a description ever leaves the server |
+
+## Run locally
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env        # fill in the Neon strings and the Gemini key
+npx prisma generate
+npx prisma db push          # creates the tables
+npx tsx prisma/seed.ts      # loads 120 restaurants and 3,000 dishes
+npm run dev                 # http://localhost:3000
 ```
+Tests: `npm test` (rules + agent guards), `npm run smoke` (end-to-end against a running server), `npm run eval` (see below).
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Get a test token (for MCP clients and the automated tests)
+```bash
+curl -X POST <YOUR_VERCEL_URL>/api/eval/token -H "content-type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Pune","budget":500}'
+# {"token":"twg_..."}   use it as: Authorization: Bearer twg_...
+```
+Or sign up in the web app; the same bearer token format is used everywhere.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Connect a real MCP client
+- **MCP Inspector:** `npx @modelcontextprotocol/inspector`, choose *Streamable HTTP*, URL `<YOUR_VERCEL_URL>/mcp`, add header `Authorization: Bearer <token>`.
+- **Cursor** (`.cursor/mcp.json`): `{"mcpServers":{"twiggy":{"url":"<YOUR_VERCEL_URL>/mcp","headers":{"Authorization":"Bearer <token>"}}}}`
+- **Claude Desktop** (`claude_desktop_config.json`): `{"mcpServers":{"twiggy":{"command":"npx","args":["-y","mcp-remote","<YOUR_VERCEL_URL>/mcp","--header","Authorization: Bearer <token>"]}}}`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## MCP tools
+`search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order` (returns the confirmation id), `place_order` (requires it), `track_order`, `cancel_order`. Every tool has typed input and output schemas (zod); results are validated against the output schema before they leave the server. Errors come back as `isError` with a machine-readable code (`ALLERGEN`, `DIET`, `RESTAURANT_CLOSED`, `INVALID_CONFIRMATION`, `CART_CHANGED`, `NEEDS_HIGH_VALUE_CONFIRMATION`, ...).
 
-## Learn More
+## REST API (the same service functions)
+`GET /api/restaurants?cuisine=&veg_only=&max_price=&min_rating=&max_eta_minutes=` · `GET /api/restaurants/:id/menu` · `GET|POST /api/cart` · `POST /api/orders/preview` · `POST /api/orders` · `GET /api/orders/:id` · `POST /api/orders/:id/cancel` · `POST /api/auth/signup|login` · `GET|PATCH /api/me` · `POST /api/eval/token`
 
-To learn more about Next.js, take a look at the following resources:
+## Feature status
+| Item | Status |
+|---|---|
+| M1 Auth and profile | Done: sign up, log in, address, diet, allergens, default budget; every cart and order belongs to one user |
+| M2 Commerce API | Done: filters (cuisine, veg, price, rating, ETA), menus, carts, lifecycle PLACED → ACCEPTED → PREPARING → OUT_FOR_DELIVERY → DELIVERED, closed restaurants rejected |
+| M3 MCP server | Done: 8 tools, per-user bearer auth, confirmation flow. Tested with the MCP SDK client (`npm run smoke`) |
+| M4 Genie agent | Done: streaming chat, multi-turn edits, one clarifying question, cart preview then "yes" |
+| M5 Guardrails in code | Done (table above) |
+| M6 Evals | Script done (`npm run eval`); numbers in EVAL_RESULTS.md |
+| G1 Streaming and tool-call trace | Done |
+| G2 Preference memory | Not done |
+| G3 Live order tracking push | Not done (the agent can answer "track my order") |
+| Bonus (voice, Hinglish, group orders) | Not done. Genie replies in the user's language, so Hinglish works informally |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Evals
+`npm run eval` drives the real `/api/chat` endpoint with the sample intents and reports task success, constraint violations, average tool calls, latency and cost, then writes `EVAL_RESULTS.md`. Cost uses token counts times an assumed price per million tokens (`EVAL_PRICE_IN`, `EVAL_PRICE_OUT`). The free-tier model is not billed, so the dollar figure is an estimate.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Known limitations
+- Delivery ETA uses the city centre as the user's location (the profile has a city and a free-text address, no coordinates). ETA = prep time + 5 min + 3 min per km.
+- Order status is derived from time since placement (no background worker), sped up by `SIM_SPEED`.
+- The Genie model is a small free-tier Gemini model, so it can occasionally pick a weaker dish. The guardrails do not depend on it.
+- `POST /api/eval/token` is public by contract; a production system would rate-limit it.
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## AI usage log
+- **Claude (Anthropic, claude.ai chat):** helped scaffold the project and write most of the first version of the schema, rules, commerce service, MCP tools, agent route, UI and docs. I ran every step on my machine, debugged the setup problems (network, DNS, Prisma, OneDrive), and tested the guardrails with `npm test`, `npm run smoke` and by hand.
+- **Gemini (Google AI Studio):** the LLM inside Genie at runtime.
+- Edit this section so it describes your own work accurately before you submit.

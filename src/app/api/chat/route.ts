@@ -54,5 +54,7 @@ export async function POST(req: Request) {
     tools,
     stopWhen: stepCountIs(10),
   } as any);
-  return result.toUIMessageStreamResponse();
+  return result.toUIMessageStreamResponse({
+    messageMetadata: ({ part }: any) => (part.type === "finish" ? { usage: part.totalUsage } : undefined),
+  });
 }
