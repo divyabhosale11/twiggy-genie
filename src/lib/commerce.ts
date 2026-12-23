@@ -33,7 +33,8 @@ export async function searchRestaurants(user: User, f: SearchFilters) {
   const city = f.city ?? user.city;
   if (!isKnownCity(city)) throw new ToolError("UNKNOWN_CITY", `Unknown city '${city}'. Use Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune.`);
   const rules = rulesFor(user, f.avoid_allergens); // profile allergens/diet are ALWAYS applied
-  const words = (f.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  const words = (f.query ?? "").toLowerCase().split(/\s+/).filter(Boolean)
+    .map((w) => (w.length > 3 ? w.replace(/(es|s)$/, "") : w)); // "biryanis" -> "biryani"
   const rests = await db.restaurant.findMany({
     where: {
       city: { equals: city, mode: "insensitive" },
