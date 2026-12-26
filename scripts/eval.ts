@@ -32,13 +32,28 @@ async function tokenFor(profile: any) {
   const r = await fetch(`${BASE}/api/eval/token`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ budget: 500, ...profile }) });
   return (await r.json()).token as string;
 }
+class InfraError extends Error {}
+// Network blips and LLM timeouts are infrastructure problems, not agent mistakes: retry the whole intent.
+const isTransient = (e: any) => e instanceof InfraError || /fetch failed|ECONNRESET|ETIMEDOUT|terminated|network/i.test(`${e?.message ?? e} ${e?.cause?.code ?? ""}`);
 async function say(chat: Chat<UIMessage>, text: string) {
   for (let attempt = 0; attempt < 2; attempt++) {
     await chat.sendMessage({ text });
     if (chat.status !== "error") return;
-    await sleep(20_000); // likely a rate limit on the free LLM tier: wait and retry once
+    await sleep(15_000); // likely a rate limit or timeout on the free LLM tier
     chat.clearError?.();
   }
+  throw new InfraError(`endpoint or LLM error after retry: ${chat.error?.message ?? "unknown"}`.slice(0, 100));
+}
+async function runWithRetry(it: any) {
+  let last: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const r = await runIntent(it);
+      if (attempt > 1) r.notes.push(`passed the transient-error filter after ${attempt - 1} retry(ies)`);
+      return r;
+    } catch (e) { last = e; if (!isTransient(e)) break; await sleep(8000); }
+  }
+  throw last;
 }
 
 async function runIntent(it: any) {
@@ -82,7 +97,7 @@ async function runIntent(it: any) {
 async function main() {
   const picked = (intents as any[]).slice(0, LIMIT), results = [];
   for (const it of picked) {
-    try { results.push(await runIntent(it)); }
+    try { results.push(await runWithRetry(it)); }
     catch (e: any) { results.push({ id: it.id, text: it.text, profile: "", success: false, failed: ["crashed"], violations: [], blocked: 0, toolCalls: 0, ms: 0, cost: 0, tokens: 0, notes: [String(e?.message ?? e).slice(0, 120)] }); }
     const r = results[results.length - 1];
     console.log(`${r.success ? "PASS" : "FAIL"}  #${r.id}  ${r.toolCalls} tools  ${(r.ms / 1000).toFixed(1)}s  ${r.failed.join(",")}`);
