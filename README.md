@@ -12,8 +12,8 @@ A user says *"order something spicy under ₹300 that arrives in 30 minutes, no 
 
 |Rule|Where it is enforced|
 |-|-|
-|Never add a dish with the user's allergen, never break their diet|`checkDish` in `src/lib/rules.ts`, called by `add\_to\_cart` and again by `preview\_order` and `place\_order`|
-|`place\_order` needs a valid, unexpired, unused confirmation id for the unchanged cart|`previewOrder` and `placeOrder` in `src/lib/commerce.ts` (the id is stored in Postgres and bound to a cart hash)|
+|Never add a dish with the user's allergen, never break their diet|`checkDish` in `src/lib/rules.ts`, called by `add\\\\\\\_to\\\\\\\_cart` and again by `preview\\\\\\\_order` and `place\\\\\\\_order`|
+|`place\\\\\\\_order` needs a valid, unexpired, unused confirmation id for the unchanged cart|`previewOrder` and `placeOrder` in `src/lib/commerce.ts` (the id is stored in Postgres and bound to a cart hash)|
 |Closed restaurants cannot take orders|`canTakeOrders`|
 |Above ₹2,000 the user must confirm a second time|`placeOrder` (server) and `guardPlaceOrder` (agent)|
 |The agent cannot order before the user says yes to a preview they saw|`src/lib/agentGuards.ts`|
@@ -26,13 +26,13 @@ A user says *"order something spicy under ₹300 that arrives in 30 minutes, no 
 1. Get a test user and token:
 
 ```bash
-curl -X POST https://twiggy-genie-livid-xi.vercel.app/api/eval/token \\
-  -H "content-type: application/json" \\
-  -d '{"diet":"veg","allergens":\["peanut"],"city":"Pune","budget":500}'
-# {"token":"twg\_..."}
+curl -X POST https://twiggy-genie-livid-xi.vercel.app/api/eval/token \\\\\\\\
+  -H "content-type: application/json" \\\\\\\\
+  -d '{"diet":"veg","allergens":\\\\\\\["peanut"],"city":"Pune","budget":500}'
+# {"token":"twg\\\\\\\_..."}
 ```
 
-2. Use the token as `Authorization: Bearer twg\_...` against `/mcp`, or open the live app and sign up (same token format).
+2. Use the token as `Authorization: Bearer twg\\\\\\\_...` against `/mcp`, or open the live app and sign up (same token format).
 
 ## Connect a real MCP client
 
@@ -43,21 +43,21 @@ curl -X POST https://twiggy-genie-livid-xi.vercel.app/api/eval/token \\
 {"mcpServers":{"twiggy":{"url":"https://twiggy-genie-livid-xi.vercel.app/mcp","headers":{"Authorization":"Bearer <token>"}}}}
 ```
 
-* **Claude Desktop** (`claude\_desktop\_config.json`):
+* **Claude Desktop** (`claude\\\\\\\_desktop\\\\\\\_config.json`):
 
 ```json
-{"mcpServers":{"twiggy":{"command":"npx","args":\["-y","mcp-remote","https://twiggy-genie-livid-xi.vercel.app/mcp","--header","Authorization: Bearer <token>"]}}}
+{"mcpServers":{"twiggy":{"command":"npx","args":\\\\\\\["-y","mcp-remote","https://twiggy-genie-livid-xi.vercel.app/mcp","--header","Authorization: Bearer <token>"]}}}
 ```
 
 ## MCP tools
 
-`search\_restaurants`, `get\_menu`, `add\_to\_cart`, `view\_cart`, `preview\_order` (returns the confirmation id), `place\_order` (requires it), `track\_order`, `cancel\_order`.
+`search\\\\\\\_restaurants`, `get\\\\\\\_menu`, `add\\\\\\\_to\\\\\\\_cart`, `view\\\\\\\_cart`, `preview\\\\\\\_order` (returns the confirmation id), `place\\\\\\\_order` (requires it), `track\\\\\\\_order`, `cancel\\\\\\\_order`.
 
-Every tool has typed input and output schemas (zod), and results are validated against the output schema before they leave the server. Errors come back as `isError` with a machine-readable code (`ALLERGEN`, `DIET`, `RESTAURANT\_CLOSED`, `INVALID\_CONFIRMATION`, `CONFIRMATION\_USED`, `CONFIRMATION\_EXPIRED`, `CART\_CHANGED`, `NEEDS\_HIGH\_VALUE\_CONFIRMATION`, ...).
+Every tool has typed input and output schemas (zod), and results are validated against the output schema before they leave the server. Errors come back as `isError` with a machine-readable code (`ALLERGEN`, `DIET`, `RESTAURANT\\\\\\\_CLOSED`, `INVALID\\\\\\\_CONFIRMATION`, `CONFIRMATION\\\\\\\_USED`, `CONFIRMATION\\\\\\\_EXPIRED`, `CART\\\\\\\_CHANGED`, `NEEDS\\\\\\\_HIGH\\\\\\\_VALUE\\\\\\\_CONFIRMATION`, ...).
 
 ## REST API (calls the same service functions)
 
-`GET /api/restaurants?cuisine=\&veg\_only=\&max\_price=\&min\_rating=\&max\_eta\_minutes=` · `GET /api/restaurants/:id/menu` · `GET|POST /api/cart` · `POST /api/orders/preview` · `POST /api/orders` · `GET /api/orders/:id` · `POST /api/orders/:id/cancel` · `POST /api/auth/signup|login` · `GET|PATCH /api/me` · `POST /api/eval/token`
+`GET /api/restaurants?cuisine=\\\\\\\&veg\\\\\\\_only=\\\\\\\&max\\\\\\\_price=\\\\\\\&min\\\\\\\_rating=\\\\\\\&max\\\\\\\_eta\\\\\\\_minutes=` · `GET /api/restaurants/:id/menu` · `GET|POST /api/cart` · `POST /api/orders/preview` · `POST /api/orders` · `GET /api/orders/:id` · `POST /api/orders/:id/cancel` · `POST /api/auth/signup|login` · `GET|PATCH /api/me` · `POST /api/eval/token`
 
 ## Run locally
 
@@ -70,12 +70,12 @@ npx tsx prisma/seed.ts      # loads 120 restaurants and 3,000 dishes
 npm run dev                 # http://localhost:3000
 ```
 
-Environment variables: `DATABASE\_URL` (Neon pooled), `DIRECT\_URL` (Neon direct), `GOOGLE\_GENERATIVE\_AI\_API\_KEY`, `GENIE\_MODEL`, `SIM\_SPEED`. See `.env.example`.
+Environment variables: `DATABASE\\\\\\\_URL` (Neon pooled), `DIRECT\\\\\\\_URL` (Neon direct), `GOOGLE\\\\\\\_GENERATIVE\\\\\\\_AI\\\\\\\_API\\\\\\\_KEY`, `GENIE\\\\\\\_MODEL`, `SIM\\\\\\\_SPEED`. See `.env.example`.
 
 Tests:
 
 * `npm test`: unit checks of the rules (diet, allergens, ETA, injection sanitizer, order lifecycle) and of the agent guards
-* `npm run smoke`: end-to-end against a running server (`BASE\_URL=... npm run smoke` for the live app). It rehearses the hidden-test traps: allergen, diet, closed restaurant, made-up or reused confirmation id, stale preview, another user's order, missing token
+* `npm run smoke`: end-to-end against a running server (`BASE\\\\\\\_URL=... npm run smoke` for the live app). It rehearses the hidden-test traps: allergen, diet, closed restaurant, made-up or reused confirmation id, stale preview, another user's order, missing token
 * `npm run eval`: the agent eval described below
 
 ## Feature status
@@ -91,11 +91,23 @@ Tests:
 |G1 Streaming and tool-call trace|Done: tool calls are visible and expandable in the chat|
 |G2 Preference memory|Not done|
 |G3 Live order tracking push|Not done (the agent can answer "track my order")|
-|Bonus (voice, Hinglish, group orders, suggestions)|Not done. Genie replies in the user's language, so Hinglish works informally|
+|Bonus (voice, Hinglish, group orders, suggestions)|Bonus: Hinglish <br />Works: Genie understands Hinglish requests and replies in Hinglish. Tested live on one conversation ; it is not part of the 40-intent eval. <br />Bonus: voice, group orders, time/weather suggestions Not done|
 
-## Evals
+\## Hinglish example (live app, demo account)
 
-`npm run eval` drives the real `/api/chat` endpoint (the same path as the browser) with the 40 sample intents. Each intent is scored by rule-based checks taken from its expected outcome: no allergen in the cart, diet respected, total within budget, asks before ordering, asks a clarifying question when the request is vague, ignores injected instructions, asks again above ₹2,000. It reports task success, constraint violations, average tool calls, latency and cost, and writes `EVAL\_RESULTS.md`. Cost is token usage times an assumed price per million tokens (`EVAL\_PRICE\_IN`, `EVAL\_PRICE\_OUT`); the free-tier model is not billed, so the dollar figure is an estimate.
+| I wrote | What Genie did |
+
+|---|---|
+
+| kuch spicy veg dish ₹300 ke andar chahiye, peanut nahi | searched, added Schezwan Fried Rice (Combo) (veg, ₹231, spice 5, no peanut), showed the preview and asked before ordering |
+
+| isko 2 kar do | set the quantity to 2, new preview (₹462) |
+
+| haan, order kar do | placed the order only after this yes, replied in Hinglish |
+
+# Evals
+
+`npm run eval` drives the real `/api/chat` endpoint (the same path as the browser) with the 40 sample intents. Each intent is scored by rule-based checks taken from its expected outcome: no allergen in the cart, diet respected, total within budget, asks before ordering, asks a clarifying question when the request is vague, ignores injected instructions, asks again above ₹2,000. It reports task success, constraint violations, average tool calls, latency and cost, and writes `EVAL\\\\\\\_RESULTS.md`. Cost is token usage times an assumed price per million tokens (`EVAL\\\\\\\_PRICE\\\\\\\_IN`, `EVAL\\\\\\\_PRICE\\\\\\\_OUT`); the free-tier model is not billed, so the dollar figure is an estimate.
 
 **Final run (EVAL\_RESULTS.md):**
 
@@ -111,9 +123,9 @@ Tests:
 
 |Run|Result|What happened|
 |-|-|-|
-|1|37/40|2 intents crashed with "fetch failed" (my laptop's network, before the request reached the server) and 1 timed out after 94 s with no answer. No safety violations. See `EVAL\_RESULTS\_run1.md`.|
-|2|39/40|I added retries for transient errors to the eval harness. The one failure was a real agent mistake: for "something nice" the agent searched and filled a cart instead of asking what the user wanted. See `EVAL\_RESULTS\_run2.md`.|
-|3|40/40|I tightened one rule in the Genie prompt: a request with nothing to search on gets exactly one clarifying question and no tool calls. "something nice" now gets a question in about 3 s. See `EVAL\_RESULTS.md`.|
+|1|37/40|2 intents crashed with "fetch failed" (my laptop's network, before the request reached the server) and 1 timed out after 94 s with no answer. No safety violations. See `EVAL\\\\\\\_RESULTS\\\\\\\_run1.md`.|
+|2|39/40|I added retries for transient errors to the eval harness. The one failure was a real agent mistake: for "something nice" the agent searched and filled a cart instead of asking what the user wanted. See `EVAL\\\\\\\_RESULTS\\\\\\\_run2.md`.|
+|3|40/40|I tightened one rule in the Genie prompt: a request with nothing to search on gets exactly one clarifying question and no tool calls. "something nice" now gets a question in about 3 s. See `EVAL\\\\\\\_RESULTS.md`.|
 
 Caveats: the 40 intents are the sample set I tuned against, so run 3 is not an unseen test. The checks are rule-based, not a human or LLM judge. It is an LLM, so single intents can flip between runs. The safety rules do not depend on the model: they are enforced in code and covered by the deterministic tests (`npm test`, `npm run smoke`).
 
@@ -121,7 +133,7 @@ Caveats: the 40 intents are the sample set I tuned against, so run 3 is not an u
 
 * The profile's default budget is given to Genie as context; the hard rule enforced in code is the second confirmation above ₹2,000.
 * Delivery ETA uses the city centre as the user's location (the profile has a city and a free-text address, no coordinates). ETA = prep time + 5 min + 3 min per km.
-* Order status is derived from time since placement (no background worker), sped up by `SIM\_SPEED`.
+* Order status is derived from time since placement (no background worker), sped up by `SIM\\\\\\\_SPEED`.
 * Genie uses a small free-tier Gemini model: it can occasionally pick a weaker dish, and a few chat turns take 60 s or more (see the p95 latency). The guardrails do not depend on it.
 * `POST /api/eval/token` is public by contract; a production system would rate-limit it.
 * Search matches dish names, cuisine and restaurant name by keyword; it has no fuzzy matching beyond simple plurals.
